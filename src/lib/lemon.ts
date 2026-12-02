@@ -94,6 +94,16 @@ export async function createLemonCheckout(input: {
     throw new Error("Set LEMON_SQUEEZY_STORE_ID.");
   }
 
+  // Lemon Squeezy requires every custom value to be a non-empty string.
+  const custom: Record<string, string> = {
+    orderCode: input.orderCode,
+    slugs: JSON.stringify(input.slugs),
+  };
+  if (input.quizPublicId) custom.quizPublicId = input.quizPublicId;
+
+  const loyaltyCode =
+    process.env.NEXT_LOYALTY_DISCOUNT_CODE || process.env.NEXT_PUBLIC_LOYALTY_DISCOUNT_CODE || "READER15";
+
   const response = await fetch(`${API_URL}/checkouts`, {
     method: "POST",
     headers: lemonHeaders(),
@@ -103,33 +113,24 @@ export async function createLemonCheckout(input: {
         attributes: {
           checkout_options: {
             embed: false,
-            media: true,
-            logo: true,
-            desc: true,
-            discount: true,
             button_color: "#B0894F",
           },
           checkout_data: {
             email: input.email,
             name: input.name,
-            custom: {
-              orderCode: input.orderCode,
-              slugs: JSON.stringify(input.slugs),
-              quizPublicId: input.quizPublicId,
-            },
+            custom,
           },
           product_options: {
-            name: input.productName,
-            description: input.productDescription,
             redirect_url: input.redirectUrl,
             receipt_button_text: "Open your book",
             receipt_link_url: input.receiptUrl,
+            receipt_thank_you_note: `Thank you for reading with One True Book. Use code ${loyaltyCode} for 15% off your next title.`,
             enabled_variants: [Number(input.variantId)],
           },
         },
         relationships: {
-          store: { data: { type: "stores", id: storeId } },
-          variant: { data: { type: "variants", id: input.variantId } },
+          store: { data: { type: "stores", id: String(storeId) } },
+          variant: { data: { type: "variants", id: String(input.variantId) } },
         },
       },
     }),
